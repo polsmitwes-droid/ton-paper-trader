@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TON Paper Trader — DeDust 0.1%</title>
+<style>
+:root{--bg:#0b0e14;--card:#131822;--border:#232b3a;--text:#e6edf3;--muted:#8b949e;--green:#00e676;--red:#ff5252;--accent:#38bdf8;--warn:#fbbf24}
+*{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,monospace}
+body{background:var(--bg);color:var(--text);padding:16px;max-width:960px;margin:0 auto}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;gap:8px;flex-wrap:wrap}
+h1{font-size:18px;letter-spacing:.5px}
+.badge{font-size:12px;padding:4px 10px;border-radius:99px;background:#162235;color:var(--accent);border:1px solid #243b5e}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:16px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:14px}
+.label{font-size:12px;color:var(--muted);margin-bottom:6px}
+.val{font-size:22px;font-weight:700}
+.sub{font-size:12px;color:var(--muted);margin-top:4px}
+.pos{color:var(--green)}.neg{color:var(--red)}.warn{color:var(--warn)}
+.chart-box{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:16px}
+.chart-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-size:13px;flex-wrap:wrap;gap:8px}
+.legend span{margin-left:12px;font-size:12px;color:var(--muted)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px}
+canvas{width:100%;height:260px;display:block;touch-action:none}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:10px 8px;text-align:left;border-bottom:1px solid var(--border)}
+th{color:var(--muted);font-weight:600}
+.empty{text-align:center;color:var(--muted);padding:20px;font-size:13px}
+button{background:#1c2536;color:var(--text);border:1px solid var(--border);padding:6px 12px;border-radius:6px;cursor:pointer;font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>TON PAPER TRADER</h1><div class="sub" id="sync">Загрузка данных...</div></div>
+  <div style="display:flex;gap:8px;align-items:center"><span class="badge">DeDust USDT/TON 0.1%</span><button onclick="loadAll()">Обновить</button></div>
+</header>
+<div class="grid">
+  <div class="card"><div class="label">Виртуальный баланс</div><div class="val" id="eq">—</div><div class="sub" id="pnl">—</div></div>
+  <div class="card"><div class="label">Цена TON (закрытие)</div><div class="val" id="price">—</div><div class="sub" id="dist">—</div></div>
+  <div class="card"><div class="label">Порог входа (BUY)</div><div class="val warn" id="trig">—</div><div class="sub">EMA(24) − 2.0 × ATR(14)</div></div>
+  <div class="card"><div class="label">Статус / Сделки</div><div class="val" id="status" style="font-size:16px;padding-top:4px">—</div><div class="sub" id="stats">—</div></div>
+</div>
+<div class="chart-box">
+  <div class="chart-head">
+    <strong id="hoverInfo">Последние 96 часов (нажмите на график)</strong>
+    <div class="legend">
+      <span><i class="dot" style="background:#38bdf8"></i>Цена</span>
+      <span><i class="dot" style="background:#8b949e"></i>EMA24</span>
+      <span><i class="dot" style="background:#fbbf24"></i>Порог BUY</span>
+    </div>
+  </div>
+  <canvas id="cv"></canvas>
+</div>
+<div class="card">
+  <div class="label" style="margin-bottom:8px">Журнал виртуальных сделок</div>
+  <div id="tradesWrap"><div class="empty">Загрузка истории...</div></div>
+</div>
+<script>
+const POOL="EQA-X_yo3fzzbDbJ_0bzFWKqtRuZFIRa1sJsveZJ1YpViO3r";
+let chartData=[];
+function calcInd(rows){
+  let ema=null,trs=[],atr=null,a=2/25;
+  rows.forEach((r,i)=>{
+    ema=ema===null?r.c:a*r.c+(1-a)*ema; r.ema=ema;
+    let tr=i===0?r.h-r.l:Math.max(r.h-r.l,Math.abs(r.h-rows[i-1].c),Math.abs(r.l-rows[i-1].c));
+    trs.push(tr);
+    if(trs.length===14)atr=trs.reduce((s,v)=>s+v,0)/14;
+    else if(trs.length>14)atr=(atr*13+tr)/14;
+    r.atr=atr; r.trig=atr!==null?ema-2*atr:null;
+  });
+}
+function draw(hi=-1){
+  const cv=document.getElementById("cv"),dpr=window.devicePixelRatio||1;
+  const w=cv.clientWidth,h=cv.clientHeight; cv.width=w*dpr; cv.height=h*dpr;
+  const ctx=cv.getContext("2d"); ctx.scale(dpr,dpr); ctx.clearRect(0,0,w,h);
+  if(!chartData.length)return;
+  let vals=chartData.flatMap(d=>[d.c,d.ema,d.trig].filter(v=>v!==null));
+  let min=Math.min(...vals)*0.998,max=Math.max(...vals)*1.002,span=max-min||1;
+  const pad={l:8,r:54,t:12,b:18},gw=w-pad.l-pad.r,gh=h-pad.t-pad.b;
+  const X=i=>pad.l+(i/(chartData.length-1||1))*gw, Y=v=>pad.t+gh-((v-min)/span)*gh;
+  ctx.strokeStyle="#1c2433"; ctx.lineWidth=1; ctx.fillStyle="#8b949e"; ctx.font="11px monospace";
+  for(let g=0;g<=4;g++){
+    let y=pad.t+(gh/4)*g, val=max-(span/4)*g;
+    ctx.beginPath(); ctx.moveTo(pad.l,y); ctx.lineTo(w-pad.r,y); ctx.stroke();
+    ctx.fillText(val.toFixed(4),w-pad.r+5,y+4);
+  }
+  const line=(fn,col,dash=[])=>{
+    ctx.save(); ctx.strokeStyle=col; ctx.lineWidth=1.8; ctx.setLineDash(dash); ctx.beginPath();
+    let st=false;
+    chartData.forEach((d,i)=>{let v=fn(d); if(v===null)return; if(!st){ctx.moveTo(X(i),Y(v));st=true}else ctx.lineTo(X(i),Y(v))});
+    ctx.stroke(); ctx.restore();
+  };
+  line(d=>d.trig,"#fbbf24",[4,4]);
+  line(d=>d.ema,"#8b949e");
+  line(d=>d.c,"#38bdf8");
+  if(hi>=0&&chartData[hi]){
+    let d=chartData[hi],x=X(hi);
+    ctx.strokeStyle="#475569"; ctx.beginPath(); ctx.moveTo(x,pad.t); ctx.lineTo(x,h-pad.b); ctx.stroke();
+    document.getElementById("hoverInfo").textContent=`${d.dt} UTC | Close: ${d.c.toFixed(5)} | BUY: ${d.trig?d.trig.toFixed(5):"—"}`;
+  }
+}
+async function loadAll(){
+  const q="?t="+Date.now();
+  const [stRes,csvRes,trRes]=await Promise.all([
+    fetch("data/paper_state.json"+q),
+    fetch(`data/ohlcv/${POOL}_hour1.csv`+q),
+    fetch("data/reports/paper_trades.csv"+q).catch(()=>null)
+  ]);
+  const st=await stRes.json();
+  const lines=(await csvRes.text()).trim().split("\n");
+  const hdr=lines[0].split(","),idx=k=>hdr.indexOf(k);
+  const rows=lines.slice(1).map(l=>{
+    const c=l.split(","),ts=Number(c[idx("timestamp")]||c[0]);
+    return {ts,dt:new Date(ts*1000).toISOString().slice(0,16).replace("T"," "),o:+c[idx("open")],h:+c[idx("high")],l:+c[idx("low")],c:+c[idx("close")]};
+  }).sort((a,b)=>a.ts-b.ts);
+  calcInd(rows);
+  const last=rows[rows.length-1];
+  const eq=st.in_pos?st.ton_qty*last.c:st.cash_usd;
+  const pnl=((eq-st.initial_deposit_usd)/st.initial_deposit_usd)*100;
+  document.getElementById("eq").textContent="$"+eq.toFixed(4);
+  document.getElementById("pnl").innerHTML=`Старт $${st.initial_deposit_usd} (<span class="${pnl>=0?"pos":"neg"}">${pnl>=0?"+":""}${pnl.toFixed(2)}%</span>)`;
+  document.getElementById("price").textContent=last.c.toFixed(6);
+  const gap=last.trig?((last.c-last.trig)/last.c*100):0;
+  document.getElementById("dist").textContent=`До сигнала BUY: ${gap.toFixed(2)}%`;
+  document.getElementById("trig").textContent=last.trig?last.trig.toFixed(6):"—";
+  document.getElementById("status").textContent=st.in_pos?`В позиции (${st.ton_qty.toFixed(2)} TON)`:"В USDT (ожидание)";
+  document.getElementById("stats").textContent=`Сделок: ${st.trades_count} | В плюс: ${st.wins_count} | Газ: $${st.total_gas_usd.toFixed(3)}`;
+  document.getElementById("sync").textContent=`Свеча: ${last.dt} UTC · Автопроверка каждый час`;
+  chartData=rows.slice(-96); draw();
+  const wrap=document.getElementById("tradesWrap");
+  if(trRes&&trRes.ok){
+    const tl=(await trRes.text()).trim().split("\n").slice(1);
+    if(tl.length){
+      wrap.innerHTML="<table><thead><tr><th>Вход (UTC)</th><th>Выход (UTC)</th><th>Причина</th><th>Итог %</th><th>Баланс</th></tr></thead><tbody>"+
+        tl.reverse().map(r=>{const c=r.split(",");return `<tr><td>${c[1]}</td><td>${c[2]}</td><td>${c[7]}</td><td class="${+c[5]>=0?"pos":"neg"}">${c[5]}%</td><td>$${c[6]}</td></tr>`}).join("")+"</tbody></table>";
+      return;
+    }
+  }
+  wrap.innerHTML='<div class="empty">Закрытых сделок пока нет — робот ждёт закрытия часа ниже порога BUY.</div>';
+}
+const cv=document.getElementById("cv");
+const onMove=e=>{const r=cv.getBoundingClientRect(),x=(e.touches?e.touches[0].clientX:e.clientX)-r.left;draw(Math.max(0,Math.min(chartData.length-1,Math.round((x/r.width)*(chartData.length-1)))))};
+cv.addEventListener("mousemove",onMove); cv.addEventListener("touchmove",onMove,{passive:true});
+window.addEventListener("resize",()=>draw());
+loadAll();
+</script>
+</body>
+</html>
