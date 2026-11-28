@@ -1,0 +1,16 @@
+{
+  "started_at_utc": "2026-11-28 09:35",
+  "initial_deposit_usd": 100.0,
+  "cash_usd": 100.0,
+  "ton_qty": 0.0,
+  "in_pos": false,
+  "entry_exec_price": 0.0,
+  "entry_atr": 0.0,
+  "entry_dt": "",
+  "pending_action": null,
+  "pending_reason": "",
+  "last_processed_ts": 1795852800,
+  "total_gas_usd": 0.0,
+  "trades_count": 0,
+  "wins_count": 0
+}
