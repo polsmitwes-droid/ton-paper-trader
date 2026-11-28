@@ -1,0 +1,38 @@
+{
+  "cash_usd": 100.0,
+  "positions": {},
+  "trades_count": 0,
+  "wins_count": 0,
+  "total_gas_usd": 0.0,
+  "updated_at": "2026-11-28 10:51 UTC",
+  "total_equity_usd": 100.0,
+  "snapshots": [
+    {
+      "id": "EQA-X_yo3fzzbDbJ_0bzFWKqtRuZFIRa1sJsveZJ1YpViO3r",
+      "name": "DeDust TON/USDT 0.1%",
+      "price": 1.000021,
+      "trig": 0.979765,
+      "gap_pct": 2.03,
+      "in_pos": false,
+      "pos_val": 0.0
+    },
+    {
+      "id": "EQD8TJ8xEWB1SpnRE4d89YO3jl0W0EiBnNS4IBaHaUmdfizE",
+      "name": "STON.fi TON/USDT",
+      "price": 0.99608,
+      "trig": 0.977395,
+      "gap_pct": 1.88,
+      "in_pos": false,
+      "pos_val": 0.0
+    },
+    {
+      "id": "EQCGScrZe1xbyWqWDvdI6mzP-GAcAWFv6ZXuaJOuSqemxku4",
+      "name": "stonfi-v2 USD₮ / TON",
+      "price": 1.005793,
+      "trig": 0.950928,
+      "gap_pct": 5.45,
+      "in_pos": false,
+      "pos_val": 0.0
+    }
+  ]
+}

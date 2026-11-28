@@ -20,11 +20,13 @@ jobs:
         env:
           TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
           TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
-        run: python research/auto_runner.py --once
+        run: |
+          python research/auto_runner.py --once
+          python research/multi_scanner.py
       - name: Save updated state
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f data/ohlcv/EQA-X_yo3fzzbDbJ_0bzFWKqtRuZFIRa1sJsveZJ1YpViO3r_hour1.csv data/paper_state.json data/reports/paper_trades.csv 2>/dev/null || true
+          git add -f data/multi_state.json data/ohlcv/EQA-X_yo3fzzbDbJ_0bzFWKqtRuZFIRa1sJsveZJ1YpViO3r_hour1.csv data/paper_state.json data/reports/paper_trades.csv 2>/dev/null || true
           git diff --staged --quiet || git commit -m "chore: hourly update [skip ci]"
           git push

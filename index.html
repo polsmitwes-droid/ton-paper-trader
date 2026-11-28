@@ -55,6 +55,10 @@ button{background:#1c2536;color:var(--text);border:1px solid var(--border);paddi
   <div class="label" style="margin-bottom:8px">Журнал виртуальных сделок</div>
   <div id="tradesWrap"><div class="empty">Загрузка истории...</div></div>
 </div>
+<div class="card" style="margin-top:16px">
+  <div class="label" style="margin-bottom:8px">Мульти-пул сканер (портфель $100 · до 5 пулов)</div>
+  <div id="multiWrap"><div class="empty">Загрузка пулов...</div></div>
+</div>
 <script>
 const POOL="EQA-X_yo3fzzbDbJ_0bzFWKqtRuZFIRa1sJsveZJ1YpViO3r";
 let chartData=[];
@@ -143,6 +147,14 @@ const onMove=e=>{const r=cv.getBoundingClientRect(),x=(e.touches?e.touches[0].cl
 cv.addEventListener("mousemove",onMove); cv.addEventListener("touchmove",onMove,{passive:true});
 window.addEventListener("resize",()=>draw());
 loadAll();
+fetch("data/multi_state.json?t="+Date.now()).then(r=>r.json()).then(m=>{
+  const w=document.getElementById("multiWrap");
+  if(!m.snapshots||!m.snapshots.length){w.innerHTML="<div class=empty>Нет данных</div>";return;}
+  w.innerHTML=`<div class="sub" style="margin-bottom:8px">Портфель: <b>$${m.total_equity_usd}</b> · Кэш: $${m.cash_usd.toFixed(2)} · Обновлено: ${m.updated_at}</div>`+
+    "<table><thead><tr><th>Пул</th><th>Цена</th><th>Порог BUY</th><th>До входа</th><th>Статус</th></tr></thead><tbody>"+
+    m.snapshots.map(s=>`<tr><td>${s.name}</td><td>${s.price}</td><td>${s.trig}</td><td>${s.gap_pct}%</td><td>${s.in_pos?"В позиции ($"+s.pos_val+")":"Ожидание"}</td></tr>`).join("")+"</tbody></table>";
+}).catch(()=>{});
+
 </script>
 </body>
 </html>
