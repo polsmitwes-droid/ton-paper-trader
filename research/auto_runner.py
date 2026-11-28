@@ -143,6 +143,25 @@ def run_cycle(data_dir, deposit):
                     state.update({"pending_action": "SELL", "pending_reason": "STOP_LOSS_ATR"})
                     events.append(f"⚠️ <b>СИГНАЛ SELL (SL)</b>: закрытие по <code>{bar["close"]:.6f}</code>")
         state["last_processed_ts"] = bar["ts"]
+    lb = closed[-1]
+    trig = lb["ema"] - 2.0 * (lb["atr"] or 0.0)
+    eq = state["cash_usd"] if not state["in_pos"] else state["ton_qty"] * lb["close"]
+    now_utc = datetime.now(timezone.utc)
+    today_str = now_utc.strftime("%Y-%m-%d")
+
+    if now_utc.hour >= 9 and state.get("last_daily_report_date") != today_str:
+        pos_status = f"В позиции ({state['ton_qty']:.4f} TON)" if state["in_pos"] else "В USDT (ожидание сигнала)"
+        daily_msg = (
+            f"🫀 <b>Ежедневный пульс ({POOL_NAME})</b>\n\n"
+            f"• Цена TON: <code>{lb['close']:.6f}</code> USDT\n"
+            f"• Уровень входа (BUY): <code>{trig:.6f}</code> USDT\n"
+            f"• Статус: {pos_status}\n"
+            f"• Виртуальный баланс: <b>${eq:.4f}</b>\n"
+            f"• Закрыто сделок: {state['trades_count']} (в плюс: {state['wins_count']})"
+        )
+        if send_telegram(daily_msg):
+            state["last_daily_report_date"] = today_str
+
     state_path.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
     lb = closed[-1]
     trig = lb["ema"] - 2.0 * (lb["atr"] or 0.0)
